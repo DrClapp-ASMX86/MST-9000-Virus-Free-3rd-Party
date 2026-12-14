@@ -1,4 +1,6 @@
-# MST-9000 Software Update
+# MST-9000 Tools — Unofficial / Third-Party
+
+> **Disclaimer:** This is an independent, third-party project. It is **not affiliated with, authorized, or endorsed by** the manufacturer or sellers of the MST-9000. It contains **no vendor software or binaries** — you supply WCH's CH341 driver yourself. Provided as-is, with no warranty.
 
 Open replacement software for the **MST-9000 ECU signal simulator**. It writes
 custom crank/cam waveforms to the unit's 24C16 EEPROM over USB (CH341) — no
