@@ -83,7 +83,7 @@ PAGE = """<!doctype html><html><head><meta charset=utf-8>
  <p class=sub>Write a crank/cam pattern to the MST-9000 over USB.</p>
  <label for=f>Pattern file</label>
  <select id=f>__OPTIONS__</select>
- <div class=warn><b>Before you click:</b> power the MST <b>OFF</b>. Writing only works with the MST off (its chip shares the USB bus). After it says done, turn the MST on &rarr; F1 &rarr; READ &rarr; OUT &rarr; turn the speed up.</div>
+ <div class=warn><b>Note:</b> works with the MST powered <b>on or off</b> &mdash; every write is verified either way. After it says done, on the MST press F1 &rarr; READ &rarr; OUT &rarr; turn the speed up.</div>
  <button id=go onclick=go()>WRITE TO MST</button>
  <div id=out></div>
 </div><script>

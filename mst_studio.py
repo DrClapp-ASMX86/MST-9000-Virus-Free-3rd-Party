@@ -205,6 +205,7 @@ class MST:
     def __init__(self):
         self.dll = None
         self.error = ""
+        self.dev_index = 0
         names = ["CH341DLLA64.DLL", "CH341DLL.DLL"] if sys.maxsize > 2 ** 32 else ["CH341DLL.DLL"]
         here = os.path.dirname(os.path.abspath(__file__))
         if os.name != "nt":
@@ -232,12 +233,12 @@ class MST:
             fn.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong,
                            ctypes.POINTER(ctypes.c_ubyte)]
 
-    def _open(self, index=0):
+    def _open(self):
         if not self.dll:
             raise RuntimeError(self.error)
-        h = self.dll.CH341OpenDevice(index)
+        h = self.dll.CH341OpenDevice(self.dev_index)
         if h is None or h == ctypes.c_void_p(-1).value:
-            raise RuntimeError("MST not found on USB (is it plugged into this PC, not the VM?)")
+            raise RuntimeError("MST not found on USB (CH341 device #%d). Plugged into THIS PC (not the VM), MST connected, and CH341PAR driver installed?" % self.dev_index)
 
     def inputs(self):
         """Read the CH341's pin states (read-only). Bits per CH341DLL.H:
@@ -247,16 +248,16 @@ class MST:
             st = ctypes.c_ulong(0)
             self.dll.CH341GetInput.restype = ctypes.c_int
             self.dll.CH341GetInput.argtypes = [ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong)]
-            if not self.dll.CH341GetInput(0, ctypes.byref(st)):
+            if not self.dll.CH341GetInput(self.dev_index, ctypes.byref(st)):
                 raise RuntimeError("pin read failed")
             return st.value
         finally:
-            self.dll.CH341CloseDevice(0)
+            self.dll.CH341CloseDevice(self.dev_index)
 
     def present(self):
         try:
             self._open()
-            self.dll.CH341CloseDevice(0)
+            self.dll.CH341CloseDevice(self.dev_index)
             return True
         except Exception:
             return False
@@ -265,11 +266,23 @@ class MST:
         self._open()
         try:
             buf = (ctypes.c_ubyte * SIZE)()
-            if not self.dll.CH341ReadEEPROM(0, ID_24C16, 0, SIZE, buf):
+            if not self.dll.CH341ReadEEPROM(self.dev_index, ID_24C16, 0, SIZE, buf):
                 raise RuntimeError("EEPROM read failed")
             return bytes(buf)
         finally:
-            self.dll.CH341CloseDevice(0)
+            self.dll.CH341CloseDevice(self.dev_index)
+
+    def scan(self, n=4):
+        """Return which CH341 device numbers (0..n-1) have a device present."""
+        found = []
+        if not self.dll:
+            return found
+        for i in range(n):
+            h = self.dll.CH341OpenDevice(i)
+            if not (h is None or h == ctypes.c_void_p(-1).value):
+                found.append(i)
+                self.dll.CH341CloseDevice(i)
+        return found
 
     def write(self, data):
         if len(data) != SIZE:
@@ -277,10 +290,10 @@ class MST:
         self._open()
         try:
             buf = (ctypes.c_ubyte * SIZE).from_buffer_copy(data)
-            if not self.dll.CH341WriteEEPROM(0, ID_24C16, 0, SIZE, buf):
+            if not self.dll.CH341WriteEEPROM(self.dev_index, ID_24C16, 0, SIZE, buf):
                 raise RuntimeError("EEPROM write failed")
         finally:
-            self.dll.CH341CloseDevice(0)
+            self.dll.CH341CloseDevice(self.dev_index)
 
 
 # ----------------------------------------------------------------------------
@@ -693,6 +706,17 @@ class App(ctk.CTk):
         right.grid_propagate(False)
         dc = Card(right, "MST-9000 over USB")
         dc.pack(fill="x", pady=(0, 12))
+        dev_row = ctk.CTkFrame(dc, fg_color=CARD)
+        dev_row.pack(fill="x", padx=16, pady=(4, 4))
+        ctk.CTkLabel(dev_row, text="CH341 device #", text_color=MUTED).pack(side="left")
+        self.dev_pick = ctk.CTkOptionMenu(dev_row, values=["0", "1", "2", "3"], width=60, height=28,
+                                          fg_color="#262b36", button_color="#2f3542",
+                                          command=self.set_dev_index)
+        self.dev_pick.set("0")
+        self.dev_pick.pack(side="right")
+        ctk.CTkButton(dev_row, text="Scan", width=52, height=28, fg_color="#262b36",
+                      hover_color="#323846",
+                      command=lambda: self.run_bg(self.do_scan)).pack(side="right", padx=(0, 6))
         self.btn_write = ctk.CTkButton(dc, text="Write to MST", height=42, corner_radius=10,
                                        fg_color=GOOD, hover_color="#27ae60", text_color="#06210f",
                                        font=ctk.CTkFont(size=14, weight="bold"),
@@ -1069,6 +1093,23 @@ class App(ctk.CTk):
                 self.progress.set(prog)
         self.ui(f)
 
+    def set_dev_index(self, val):
+        try:
+            self.mst.dev_index = int(val)
+        except (ValueError, TypeError):
+            self.mst.dev_index = 0
+        self.log("CH341 device # set to %d" % self.mst.dev_index)
+
+    def do_scan(self):
+        self._dev("Scanning CH341 devices 0-3\u2026", ACCENT, 0.3)
+        found = self.mst.scan()
+        if found:
+            self.mst.dev_index = found[0]
+            self.ui(lambda: self.dev_pick.set(str(found[0])))
+            self._dev("CH341 found at #%s \u2014 using #%d" % (", ".join(map(str, found)), found[0]), GOOD, 1.0)
+        else:
+            self._dev("No CH341 found (0-3). Check USB cable + CH341PAR driver.", BAD, 1.0)
+
     def do_write(self):
         if not self.pattern:
             return
@@ -1077,6 +1118,7 @@ class App(ctk.CTk):
             self._dev("Writing %d phases…" % self.pattern.count, ACCENT, 0.2)
             self.mst.write(data)
             self._dev("Verifying…", ACCENT, 0.7)
+            time.sleep(0.6)  # let the 24C16 finish its write cycle before read-back (kills false verify fails)
             back = self.mst.read()
             if back[:END_OFS + 2] == data[:END_OFS + 2]:
                 self._dev("Written and verified ✓  On the MST: F1 → READ → OUT", GOOD, 1.0)

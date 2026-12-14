@@ -10,6 +10,8 @@ eliminates the false "EEPROM read failed" message.
 > through the CH341 USB adapter, so it cannot be hosted on the internet — the
 > page is served at `http://localhost:8765` on the local machine only.
 
+![MST Web interface](mst_web_screenshot.png)
+
 ## Files
 
 | File | Purpose |
@@ -32,7 +34,7 @@ It reuses the same support files the other tools use, expected in the **same fol
 1. Double-click **`MST Web.bat`** (or run `python mst_web.py`).
 2. A browser tab opens at **http://localhost:8765**.
 3. Pick a pattern from the dropdown.
-4. **Power the MST OFF**, then click **WRITE TO MST**.
+4. Click **WRITE TO MST** (works with the MST powered on or off).
 5. When it says *written and verified*, turn the MST **ON** → **F1 → READ → OUT** → **turn the speed up**.
 
 Keep the console window open while you use it; closing it stops the server.
@@ -48,12 +50,12 @@ Keep the console window open while you use it; closing it stops the server.
   4. Re-open, `CH341ReadEEPROM` the 2048 bytes back, and compare byte-for-byte.
   5. Return JSON `{ok, msg}`; the page shows green on pass, red with a byte-diff count on mismatch.
 
-### Bus rule (why the MST must be OFF)
+### MST power during writes
 
 The 24C16 sits on an I²C bus shared by the CH341 (USB) and the MST's ATmega.
-**MST ON** → the ATmega owns the bus → CH341 reads/writes fail. **MST OFF** →
-USB powers the chip and the CH341 has it to itself. So: **write with the MST
-off, play with it on.**
+In practice, writing works with the MST powered **on or off**, and every write
+is read back and verified so a write that didn't take is caught. (We originally
+expected the MST to have to be off; bench testing showed it works either way.)
 
 ### Endpoints
 

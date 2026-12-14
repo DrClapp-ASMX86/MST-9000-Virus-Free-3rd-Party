@@ -4,6 +4,12 @@ Open replacement software for the **MST-9000 ECU signal simulator**. It writes
 custom crank/cam waveforms to the unit's 24C16 EEPROM over USB (CH341) — no
 vendor software, and no PC needed during playback.
 
+## Screenshot
+
+![MST Studio](mst_studio_screenshot.png)
+
+*MST Studio — build and edit the crank/cam waveform, choose the output channel, pick the CH341 device, and write it to the MST over USB. (The lighter browser writer is covered in [mst_web_README.md](mst_web_README.md).)*
+
 ## What's here
 
 | File | What it does |
@@ -23,7 +29,7 @@ vendor software, and no PC needed during playback.
 
 ## Make the MST play a custom waveform
 
-1. **Write the chip with the MST powered OFF** (the MST's ATmega shares the I2C bus with the CH341; with the MST on, reads/writes fail). An immediate "EEPROM read failed" on verify is a timing false alarm; the write is good.
+1. **Write the chip** — the MST can be powered **on or off**; every write is read back and verified, so a bad write is caught. (The tools pause briefly before the verify read so the 24C16 finishes its write cycle — no more false "read failed".)
 2. Power the MST **ON**.
 3. Press **F1** (lands on Monitor), then **READ**, then **OUT**.
 4. **Turn the speed up a lot.** The MST gives no sign it is playing and defaults to ~10 Hz, where a VR signal looks flat.
