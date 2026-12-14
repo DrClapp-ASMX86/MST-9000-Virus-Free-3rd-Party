@@ -1,0 +1,6 @@
+CH341*.DLL
+CH341PAR.*
+*.exe
+eeprom_dump_*.bin
+pattern.bin
+mst_write_result.txt
